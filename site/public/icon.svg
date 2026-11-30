@@ -1,12 +1,67 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="#18181b"/>
-  <g fill="none" stroke="#60a5fa" stroke-width="56" stroke-linecap="round">
-    <path d="M352 256v512"/>
-    <path d="M352 640c0-128 320-96 320-256"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2a30"/>
+      <stop offset="1" stop-color="#0c0c0f"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f1d3a8"/>
+      <stop offset="0.55" stop-color="#c98d55"/>
+      <stop offset="1" stop-color="#8f5a2c"/>
+    </linearGradient>
+    <linearGradient id="straw" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="0.45" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#ea8a0c"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7cb8ff"/>
+      <stop offset="1" stop-color="#2f6fe0"/>
+    </linearGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+  </defs>
+
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <rect x="66" y="66" width="892" height="892" rx="198" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="4"/>
+
+  <!-- shadow on the floor -->
+  <ellipse cx="430" cy="842" rx="210" ry="34" fill="#000" opacity="0.55" filter="url(#soft)"/>
+
+  <!-- sweep lines and dust -->
+  <g fill="none" stroke="#71717a" stroke-width="12" stroke-linecap="round" opacity="0.7">
+    <path d="M206 640 Q176 700 196 768"/>
+    <path d="M160 600 Q122 690 150 790" opacity="0.6"/>
   </g>
-  <g fill="#f4f4f5">
-    <circle cx="352" cy="256" r="64"/>
-    <circle cx="352" cy="768" r="64"/>
-    <circle cx="672" cy="352" r="64"/>
+  <g fill="#a1a1aa">
+    <circle cx="246" cy="824" r="18"/>
+    <circle cx="194" cy="866" r="11"/>
+    <circle cx="300" cy="872" r="9"/>
+  </g>
+  <path d="M232 712 l10 26 26 10 -26 10 -10 26 -10 -26 -26 -10 26 -10z" fill="#fde68a"/>
+
+  <g transform="translate(36 -34) rotate(32 512 512)">
+    <!-- handle -->
+    <rect x="490" y="120" width="44" height="452" rx="22" fill="url(#wood)"/>
+    <rect x="498" y="140" width="8" height="400" rx="4" fill="#fff" opacity="0.35"/>
+    <circle cx="512" cy="156" r="9" fill="#5b3a1d" opacity="0.7"/>
+
+    <!-- bristles -->
+    <path d="M438 596 C424 676 386 752 336 822 Q512 878 688 822 C638 752 600 676 586 596 Z" fill="url(#straw)"/>
+    <g stroke="#b45309" stroke-width="7" stroke-linecap="round" opacity="0.55">
+      <line x1="452" y1="616" x2="378" y2="826"/>
+      <line x1="472" y1="616" x2="430" y2="842"/>
+      <line x1="492" y1="616" x2="478" y2="850"/>
+      <line x1="512" y1="616" x2="512" y2="852"/>
+      <line x1="532" y1="616" x2="546" y2="850"/>
+      <line x1="552" y1="616" x2="594" y2="842"/>
+      <line x1="572" y1="616" x2="646" y2="826"/>
+    </g>
+    <path d="M336 822 Q512 878 688 822" fill="none" stroke="#c2410c" stroke-width="10" stroke-linecap="round" opacity="0.5"/>
+
+    <!-- band -->
+    <rect x="424" y="548" width="176" height="68" rx="22" fill="url(#band)"/>
+    <line x1="440" y1="582" x2="584" y2="582" stroke="#fff" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 18"/>
   </g>
 </svg>
