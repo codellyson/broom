@@ -1,6 +1,6 @@
 {
   "name": "broom",
-  "description": "Worktree and storage clutter sniffer",
+  "description": "Worktree and storage clutter sweeper",
   "private": true,
   "version": "0.1.0",
   "type": "module",

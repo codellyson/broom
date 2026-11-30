@@ -1,6 +1,6 @@
 [package]
 name = "broom"
-description = "Worktree and storage clutter sniffer"
+description = "Worktree and storage clutter sweeper"
 version = "0.1.0"
 edition = "2021"
 
