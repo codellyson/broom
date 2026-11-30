@@ -1,5 +1,6 @@
 {
-  "name": "worktree-detector",
+  "name": "broom",
+  "description": "Worktree and storage clutter sniffer",
   "private": true,
   "version": "0.1.0",
   "type": "module",

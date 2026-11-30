@@ -1,10 +1,11 @@
 [package]
-name = "worktree-detector"
+name = "broom"
+description = "Worktree and storage clutter sniffer"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
-name = "worktree_detector_lib"
+name = "broom_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

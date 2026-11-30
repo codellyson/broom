@@ -186,7 +186,7 @@ fn merge_state(repo: &Path, branch: &str, bases: &[String]) -> Option<&'static s
     let squashed = (|| {
         let mb = git(repo, &["merge-base", base, branch])?;
         let tree = format!("{branch}^{{tree}}");
-        let ident = ["-c", "user.name=worktree-detector", "-c", "user.email=wtd@localhost"];
+        let ident = ["-c", "user.name=broom", "-c", "user.email=broom@localhost"];
         let tmp = git(repo, &[&ident[..], &["commit-tree", &tree, "-p", mb.trim(), "-m", "squash check"]].concat())?;
         Some(git(repo, &["cherry", base, tmp.trim()])?.starts_with('-'))
     })();
@@ -378,7 +378,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![scan, changes, remove, size, ignored])
         .run(tauri::generate_context!())
-        .expect("error while running worktree detector");
+        .expect("error while running broom");
 }
 
 #[cfg(test)]
@@ -400,7 +400,7 @@ mod tests {
 
     #[test]
     fn measures_folder_size() {
-        let tmp = std::env::temp_dir().join(format!("wtd-du-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("broom-du-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
         std::fs::write(tmp.join("blob"), vec![1u8; 300_000]).unwrap();
         let bytes = dir_size(tmp.to_str().unwrap()).unwrap();
@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn lists_only_ignored_files_worth_keeping() {
-        let tmp = std::env::temp_dir().join(format!("wtd-ign-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("broom-ign-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
         assert!(Command::new("git").arg("-C").arg(&tmp).args(["init", "-q"]).status().unwrap().success());
         std::fs::write(tmp.join(".gitignore"), "node_modules/\n.env*\n*.log\n.wrangler/\n").unwrap();
@@ -440,7 +440,7 @@ mod tests {
 
     #[test]
     fn scans_changes_and_removes_worktree() {
-        let tmp = std::env::temp_dir().join(format!("wtd-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("broom-{}", std::process::id()));
         let repo = tmp.join("proj");
         std::fs::create_dir_all(&repo).unwrap();
         let run = |dir: &Path, args: &[&str]| {
@@ -493,7 +493,7 @@ mod tests {
 
     #[test]
     fn whitespace_only_change_is_flagged() {
-        let tmp = std::env::temp_dir().join(format!("wtd-ws-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("broom-ws-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
         let run = |args: &[&str]| {
             assert!(Command::new("git").arg("-C").arg(&tmp)
@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn squash_merged_branch_is_safe_and_unmerged_branch_is_kept() {
-        let tmp = std::env::temp_dir().join(format!("wtd-sq-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("broom-sq-{}", std::process::id()));
         let repo = tmp.join("proj");
         std::fs::create_dir_all(&repo).unwrap();
         let run = |dir: &Path, args: &[&str]| {

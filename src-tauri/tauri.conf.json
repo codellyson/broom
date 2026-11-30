@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Worktree Detector",
+  "productName": "Broom",
   "version": "0.1.0",
-  "identifier": "com.kreativekorna.worktreedetector",
+  "identifier": "com.kreativekorna.broom",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1430",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Worktree Detector",
+        "title": "Broom",
         "width": 980,
         "height": 680,
         "minWidth": 640,

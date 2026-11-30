@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    worktree_detector_lib::run()
+    broom_lib::run()
 }

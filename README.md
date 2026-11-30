@@ -1,6 +1,6 @@
-# Worktree Detector
+# Broom
 
-A small macOS app that finds the git worktrees piling up across your projects and helps you remove the ones you no longer need without losing work.
+Worktree and storage clutter sniffer. A small macOS app that finds the git worktrees piling up across your projects, shows how much disk they take, and helps you remove the ones you no longer need without losing work.
 
 ![app icon](app-icon.svg)
 
