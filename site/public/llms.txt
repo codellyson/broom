@@ -1,0 +1,24 @@
+# Broom
+
+> Broom is a free macOS app that cleans up stale git worktrees. It scans your code folders, lists every repo with linked worktrees, shows the disk each worktree uses, and safely removes the ones whose work is already merged.
+
+- Download: https://github.com/codellyson/broom/releases/latest (universal .dmg, Apple silicon and Intel)
+- Source: https://github.com/codellyson/broom
+- Made by KreativeKorna: https://kreativekorna.com
+
+## What it does
+
+- Finds git worktrees across many repos at once, including ones created by AI coding agents (Claude Code, Codex, Cursor).
+- Gives each worktree one status: safe to delete, unmerged commits, uncommitted changes, folder deleted, locked, or main checkout.
+- Detects branches merged normally, squash-merged, or whose remote branch was deleted after a merged pull request.
+- Shows disk usage per worktree, per repo and for a selection.
+- Opens uncommitted changes as per-file diffs, marking lockfiles, build output and whitespace-only edits as noise.
+- Removes worktrees in bulk with git worktree remove, one at a time, with progress.
+
+## Safety
+
+- Never removes the main checkout or locked worktrees.
+- Requires an explicit choice before discarding uncommitted changes.
+- Lists ignored files that nothing can recreate, such as .env, before they are deleted.
+- Deletes a branch only after confirming it is merged or squash-merged.
+- Runs locally; the only network request is a version check against GitHub releases.

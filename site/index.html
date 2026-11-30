@@ -3,23 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Broom: worktree and storage clutter sweeper for macOS</title>
-    <meta name="description" content="Broom finds the git worktrees piling up across your projects, shows how much disk they take, and removes the ones you no longer need without losing work." />
-    <meta property="og:title" content="Broom: worktree and storage clutter sweeper" />
-    <meta property="og:description" content="Find stale git worktrees, see what they cost on disk, and sweep them away safely. Free for macOS." />
-    <meta property="og:url" content="https://broom.kreativekorna.com/" />
+    <title>Broom: clean up stale git worktrees on your Mac</title>
+    <meta name="description" content="Free macOS app that finds every git worktree across your projects, shows the disk each one uses, and safely removes merged and squash-merged ones." />
     <link rel="canonical" href="https://broom.kreativekorna.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Broom" />
+    <meta property="og:title" content="Broom: clean up stale git worktrees on your Mac" />
+    <meta property="og:description" content="Find stale git worktrees, see what they cost on disk, and sweep away the merged ones safely. Free for macOS." />
+    <meta property="og:url" content="https://broom.kreativekorna.com/" />
+    <meta property="og:image" content="https://broom.kreativekorna.com/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Broom, a worktree and storage clutter sweeper for macOS" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Broom", "alternateName": "Broom worktree cleaner", "description": "Free macOS app that finds stale git worktrees across your projects, shows the disk each one uses, and safely removes merged ones.", "applicationCategory": "DeveloperApplication", "operatingSystem": "macOS", "softwareVersion": "0.4.0", "url": "https://broom.kreativekorna.com/", "downloadUrl": "https://github.com/codellyson/broom/releases/latest", "image": "https://broom.kreativekorna.com/og.png", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Organization", "name": "KreativeKorna", "url": "https://kreativekorna.com"}, "sameAs": ["https://github.com/codellyson/broom"]}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I find all the git worktrees on my Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Inside one repo, git worktree list shows its worktrees. To see them across every project at once, point Broom at your code folders: it lists each repo that has extra worktrees, with the branch, status and disk size of each one."}}, {"@type": "Question", "name": "Is it safe to delete a git worktree?", "acceptedAnswer": {"@type": "Answer", "text": "Your commits are safe, because they live in the branch, not the worktree folder. What you can lose is uncommitted changes and files git ignores, such as .env. Broom marks a worktree safe only when it has no uncommitted changes and its branch is merged, and it lists ignored files before anything is deleted."}}, {"@type": "Question", "name": "How do I remove a git worktree?", "acceptedAnswer": {"@type": "Answer", "text": "Run git worktree remove <path> from the main repo. Git refuses if the worktree has changes; add --force to discard them. If you already deleted the folder by hand, run git worktree prune to clear the leftover record. Broom runs these for you, in bulk."}}, {"@type": "Question", "name": "Does deleting a worktree delete its branch?", "acceptedAnswer": {"@type": "Answer", "text": "No. The branch stays until you delete it with git branch -d. Broom can delete the branches of the worktrees it removes, but only after it confirms they are merged or squash-merged into your main branch."}}, {"@type": "Question", "name": "Why do I have so many git worktrees?", "acceptedAnswer": {"@type": "Answer", "text": "AI coding agents such as Claude Code, Codex and Cursor often create a worktree per task so they can work in parallel. They are rarely cleaned up, and each one can carry its own node_modules or build output, so dozens of them add up to many gigabytes."}}, {"@type": "Question", "name": "How does Broom know a squash-merged branch is merged?", "acceptedAnswer": {"@type": "Answer", "text": "A squash merge leaves no shared commit, so git branch --merged misses it. Broom builds one commit from the branch's whole change and asks git cherry whether the main branch already contains it. It also flags branches whose remote branch was deleted after a merged pull request."}}, {"@type": "Question", "name": "Is Broom free, and does it send my code anywhere?", "acceptedAnswer": {"@type": "Answer", "text": "Broom is free and runs entirely on your Mac. It reads your repos with git and du locally. The only network request is a check for new Broom versions on GitHub."}}]}</script>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body class="bg-white text-zinc-900 antialiased">
     <main class="mx-auto max-w-3xl px-6 pt-20 pb-16">
       <header class="text-center">
         <img src="/icon.svg" alt="" width="88" height="88" class="mx-auto size-22" />
-        <h1 class="mt-6 text-4xl font-semibold tracking-tight">Broom</h1>
-        <p class="mt-2 text-lg text-zinc-500">Worktree and storage clutter sweeper</p>
+        <h1 class="mt-6">
+          <span class="block text-4xl font-semibold tracking-tight">Broom</span>
+          <span class="mt-2 block text-lg font-normal text-zinc-500">Clean up stale git worktrees on your Mac</span>
+        </h1>
         <p class="mx-auto mt-6 max-w-xl text-zinc-600 leading-relaxed">
-          Agents and branches leave git worktrees everywhere. Broom finds them across your projects,
+          Coding agents like Claude Code, Codex and Cursor leave git worktrees everywhere. Broom finds them across your projects,
           shows what each one costs on disk, and removes the ones you no longer need, without losing work.
         </p>
         <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -109,6 +121,41 @@
           warns about ignored files like <code class="font-mono text-[13px]">.env</code> that exist only in a worktree,
           and deletes a branch only after checking it is merged.
         </p>
+      </section>
+
+
+      <section class="mt-16" aria-labelledby="faq-title">
+        <h2 id="faq-title" class="text-2xl font-semibold tracking-tight">Questions</h2>
+        <div class="mt-6 divide-y divide-zinc-100">
+          <div class="py-5">
+            <h3 class="font-semibold">How do I find all the git worktrees on my Mac?</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Inside one repo, <code class="font-mono text-[13px]">git worktree list</code> shows its worktrees. To see them across every project at once, point Broom at your code folders: it lists each repo that has extra worktrees, with the branch, status and disk size of each one.</p>
+          </div>
+          <div class="py-5">
+            <h3 class="font-semibold">Is it safe to delete a git worktree?</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Your commits are safe, because they live in the branch, not the worktree folder. What you can lose is uncommitted changes and files git ignores, such as .env. Broom marks a worktree safe only when it has no uncommitted changes and its branch is merged, and it lists ignored files before anything is deleted.</p>
+          </div>
+          <div class="py-5">
+            <h3 class="font-semibold">How do I remove a git worktree?</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Run <code class="font-mono text-[13px]">git worktree remove &lt;path&gt;</code> from the main repo. Git refuses if the worktree has changes; add <code class="font-mono text-[13px]">--force</code> to discard them. If you already deleted the folder by hand, run <code class="font-mono text-[13px]">git worktree prune</code> to clear the leftover record. Broom runs these for you, in bulk.</p>
+          </div>
+          <div class="py-5">
+            <h3 class="font-semibold">Does deleting a worktree delete its branch?</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">No. The branch stays until you delete it with git branch -d. Broom can delete the branches of the worktrees it removes, but only after it confirms they are merged or squash-merged into your main branch.</p>
+          </div>
+          <div class="py-5">
+            <h3 class="font-semibold">Why do I have so many git worktrees?</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">AI coding agents such as Claude Code, Codex and Cursor often create a worktree per task so they can work in parallel. They are rarely cleaned up, and each one can carry its own <code class="font-mono text-[13px]">node_modules</code> or build output, so dozens of them add up to many gigabytes.</p>
+          </div>
+          <div class="py-5">
+            <h3 class="font-semibold">How does Broom know a squash-merged branch is merged?</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">A squash merge leaves no shared commit, so <code class="font-mono text-[13px]">git branch --merged</code> misses it. Broom builds one commit from the branch's whole change and asks <code class="font-mono text-[13px]">git cherry</code> whether the main branch already contains it. It also flags branches whose remote branch was deleted after a merged pull request.</p>
+          </div>
+          <div class="py-5">
+            <h3 class="font-semibold">Is Broom free, and does it send my code anywhere?</h3>
+            <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Broom is free and runs entirely on your Mac. It reads your repos with git and du locally. The only network request is a check for new Broom versions on GitHub.</p>
+          </div>
+        </div>
       </section>
 
       <p class="mt-10 text-center text-xs text-zinc-500">
