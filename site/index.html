@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Broom: worktree and storage clutter sweeper for macOS</title>
+    <meta name="description" content="Broom finds the git worktrees piling up across your projects, shows how much disk they take, and removes the ones you no longer need without losing work." />
+    <meta property="og:title" content="Broom: worktree and storage clutter sweeper" />
+    <meta property="og:description" content="Find stale git worktrees, see what they cost on disk, and sweep them away safely. Free for macOS." />
+    <meta property="og:url" content="https://broom.kreativekorna.com/" />
+    <link rel="canonical" href="https://broom.kreativekorna.com/" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="bg-white text-zinc-900 antialiased">
+    <main class="mx-auto max-w-3xl px-6 pt-20 pb-16">
+      <header class="text-center">
+        <img src="/icon.svg" alt="" width="88" height="88" class="mx-auto size-22" />
+        <h1 class="mt-6 text-4xl font-semibold tracking-tight">Broom</h1>
+        <p class="mt-2 text-lg text-zinc-500">Worktree and storage clutter sweeper</p>
+        <p class="mx-auto mt-6 max-w-xl text-zinc-600 leading-relaxed">
+          Agents and branches leave git worktrees everywhere. Broom finds them across your projects,
+          shows what each one costs on disk, and removes the ones you no longer need, without losing work.
+        </p>
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a href="https://github.com/codellyson/broom/releases/latest"
+            class="inline-flex h-11 items-center gap-2 rounded-lg bg-zinc-900 px-5 text-sm font-medium text-white hover:bg-zinc-700">
+            <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8m0 0 3-3m-3 3L5 7M3 13h10" /></svg>
+            Download for macOS
+          </a>
+          <a href="https://github.com/codellyson/broom"
+            class="inline-flex h-11 items-center rounded-lg border border-zinc-300 px-5 text-sm font-medium hover:border-zinc-400 hover:bg-zinc-50">
+            Source on GitHub
+          </a>
+        </div>
+        <p class="mt-3 text-xs text-zinc-500">Free · Apple silicon and Intel</p>
+      </header>
+
+      <!-- The app's own list, rebuilt in HTML with sample repos. -->
+      <figure class="mt-16" aria-label="Broom showing worktrees for a sample repo">
+        <div class="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 shadow-xl shadow-zinc-200/60 text-[13px]">
+          <div class="flex items-center gap-2 border-b border-zinc-200 px-4 py-2.5">
+            <span class="size-3 rounded-full bg-zinc-300"></span><span class="size-3 rounded-full bg-zinc-300"></span><span class="size-3 rounded-full bg-zinc-300"></span>
+            <span class="ml-3 text-xs font-semibold text-zinc-500">Broom</span>
+          </div>
+          <div class="space-y-3 p-4">
+            <div class="flex items-center gap-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
+              <div class="flex-1">
+                <p class="font-semibold text-emerald-900">3 worktrees can be removed without losing work</p>
+                <p class="text-xs text-emerald-800/80">No uncommitted changes and their commits are already merged, or the folder is already gone.</p>
+              </div>
+              <div class="text-right text-emerald-900">
+                <p class="text-lg font-semibold leading-tight tabular-nums">3.1 GB</p>
+                <p class="text-[11px] opacity-80">to free</p>
+              </div>
+            </div>
+            <div class="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+              <div class="flex items-center gap-2 border-b border-zinc-200 bg-zinc-100/60 px-4 py-2">
+                <span class="font-semibold">acme-web</span>
+                <span class="flex-1 truncate font-mono text-[11px] text-zinc-500">~/code/acme-web</span>
+                <span class="text-xs text-zinc-500 tabular-nums">4 worktrees · 4.3 GB</span>
+              </div>
+              <ul class="divide-y divide-zinc-100">
+                <li class="flex items-center gap-3 px-4 py-2.5">
+                  <span class="grid size-4 place-items-center rounded border-[1.5px] border-red-600 bg-red-600"><svg class="size-2.5 text-white" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" /></svg></span>
+                  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1"><span class="font-medium">fix/checkout-total</span> <span class="whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">Safe · squash-merged</span></div>
+                  <span class="w-14 text-right text-xs font-semibold tabular-nums">1.6 GB</span>
+                </li>
+                <li class="flex items-center gap-3 px-4 py-2.5">
+                  <span class="grid size-4 place-items-center rounded border-[1.5px] border-red-600 bg-red-600"><svg class="size-2.5 text-white" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" /></svg></span>
+                  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1"><span class="font-medium">feat/dark-mode</span> <span class="whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">Safe · merged</span></div>
+                  <span class="w-14 text-right text-xs font-semibold tabular-nums">1.5 GB</span>
+                </li>
+                <li class="flex items-center gap-3 px-4 py-2.5">
+                  <span class="size-4 rounded border-[1.5px] border-zinc-300"></span>
+                  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1"><span class="font-medium">spike/new-router</span> <span class="whitespace-nowrap rounded bg-zinc-200 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700">Unmerged commits</span> <span class="whitespace-nowrap rounded-full border border-amber-300 px-2 py-0.5 text-[11px] font-medium text-amber-800">4 uncommitted ›</span></div>
+                  <span class="w-14 text-right text-xs font-medium tabular-nums">1.2 GB</span>
+                </li>
+                <li class="flex items-center gap-3 px-4 py-2.5">
+                  <span class="grid size-4 place-items-center rounded border-[1.5px] border-red-600 bg-red-600"><svg class="size-2.5 text-white" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" /></svg></span>
+                  <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1"><span class="font-medium">chore/deps-bump</span> <span class="whitespace-nowrap rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-800">Folder deleted</span></div>
+                  <span class="w-14 text-right text-xs text-zinc-400">—</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </figure>
+
+      <section class="mt-16 grid gap-8 sm:grid-cols-3">
+        <div>
+          <h2 class="font-semibold">Find</h2>
+          <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Point it at your code folders. It lists every repo with extra worktrees and the disk each one takes.</p>
+        </div>
+        <div>
+          <h2 class="font-semibold">Judge</h2>
+          <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Each worktree gets one answer: safe, unmerged or has uncommitted work. Open the diff to see if the changes matter.</p>
+        </div>
+        <div>
+          <h2 class="font-semibold">Sweep</h2>
+          <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Select the safe ones in one click and remove them. Merged branches go too, unmerged ones stay.</p>
+        </div>
+      </section>
+
+      <section class="mt-16 rounded-xl bg-zinc-50 px-6 py-5 text-sm leading-relaxed text-zinc-600">
+        <h2 class="font-semibold text-zinc-900">Careful by default</h2>
+        <p class="mt-1.5">
+          Broom never touches your main checkout. It asks before discarding uncommitted changes,
+          warns about ignored files like <code class="font-mono text-[13px]">.env</code> that exist only in a worktree,
+          and deletes a branch only after checking it is merged.
+        </p>
+      </section>
+
+      <p class="mt-10 text-center text-xs text-zinc-500">
+        Not signed with an Apple Developer ID yet: the first time, right-click Broom in Applications and choose Open.
+      </p>
+    </main>
+
+    <footer class="border-t border-zinc-100 py-6 text-center text-xs text-zinc-500">
+      Made by <a href="https://kreativekorna.com" class="underline-offset-2 hover:underline">KreativeKorna</a>
+      · <a href="https://github.com/codellyson/broom" class="underline-offset-2 hover:underline">GitHub</a>
+    </footer>
+  </body>
+</html>

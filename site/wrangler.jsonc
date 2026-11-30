@@ -1,0 +1,7 @@
+{
+  "name": "broom",
+  "compatibility_date": "2026-11-01",
+  // static landing page: Vite builds into dist, served as-is
+  "assets": { "directory": "./dist" },
+  "routes": [{ "pattern": "broom.kreativekorna.com", "custom_domain": true }]
+}

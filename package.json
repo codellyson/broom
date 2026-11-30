@@ -7,7 +7,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "site:dev": "vite --config site/vite.config.ts",
+    "site:build": "vite build --config site/vite.config.ts",
+    "site:deploy": "vite build --config site/vite.config.ts && cd site && wrangler deploy"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
