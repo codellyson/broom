@@ -4,6 +4,10 @@ Worktree and storage clutter sweeper. A small macOS app that finds the git workt
 
 ![app icon](app-icon.svg)
 
+## Download
+
+Get the `.dmg` from [Releases](https://github.com/codellyson/broom/releases/latest). It runs on Apple silicon and Intel Macs. The app is not signed with an Apple Developer ID yet, so right-click it in Applications and choose **Open** the first time.
+
 ## What it does
 
 - Scans the folders you choose for repos that have linked worktrees.

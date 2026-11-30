@@ -1,0 +1,67 @@
+# Builds a universal macOS .dmg and publishes it as a GitHub release.
+# Triggered by pushing a version tag:
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# The app is not code-signed or notarized, so macOS Gatekeeper warns on first open.
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write # tauri-action creates the release and uploads the dmg
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Broom ${{ github.ref_name }}"
+          releaseBody: |
+            Worktree and storage clutter sweeper for macOS.
+
+            ## Download
+
+            `Broom_*_universal.dmg` runs on Apple silicon and Intel Macs.
+
+            ## First open
+
+            The app is not signed with an Apple Developer ID yet, so macOS blocks the first open.
+            Right-click Broom in Applications and choose **Open**, or run:
+
+            ```bash
+            xattr -dr com.apple.quarantine /Applications/Broom.app
+            ```
+          releaseDraft: false
+          prerelease: false
+          args: --target universal-apple-darwin --bundles dmg
