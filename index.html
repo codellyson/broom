@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Worktree Detector</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 antialiased text-sm">
+    <header class="sticky top-0 z-10 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-950/90 backdrop-blur px-5 py-3 space-y-2">
+      <!-- One control height (h-8) and one text size; pills are folders, rounded-lg are controls. -->
+      <div class="flex items-center gap-4 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap min-w-0">
+          <span class="text-xs text-zinc-500">Scan in</span>
+          <ul id="roots" class="contents"></ul>
+          <button id="add-root" class="h-8 rounded-full border border-dashed border-zinc-400 dark:border-zinc-600 px-3 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 outline-none focus-visible:outline-2 focus-visible:outline-blue-500">+ Add folder</button>
+        </div>
+        <span class="flex-1"></span>
+        <p id="summary" class="text-xs text-zinc-500 tabular-nums" aria-live="polite"></p>
+        <div class="flex items-center gap-2">
+          <span id="depth-label" class="text-xs text-zinc-500">Depth</span>
+          <div id="depth" role="radiogroup" aria-labelledby="depth-label" class="flex h-8 items-center gap-0.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 p-1"></div>
+        </div>
+        <button id="scan" class="flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:bg-blue-600/60 text-white px-4 text-xs font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500">Scan</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <label for="filter" class="sr-only">Filter</label>
+        <input id="filter" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="Filter by repo, branch or path" class="h-8 flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+        <div class="relative">
+          <button id="sort-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="sort-menu"
+            class="flex h-8 items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-zinc-400 dark:hover:border-zinc-600 px-3 text-xs outline-none focus-visible:border-blue-500 focus-visible:ring-2 focus-visible:ring-blue-500/20">
+            <span class="text-zinc-500">Sort</span>
+            <span id="sort-label" class="font-medium"></span>
+            <svg class="size-3 text-zinc-500" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3" /></svg>
+          </button>
+          <ul id="sort-menu" role="listbox" aria-label="Sort" tabindex="-1" hidden
+            class="absolute right-0 mt-1 z-20 min-w-48 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg p-1 text-xs focus:outline-none"></ul>
+        </div>
+      </div>
+      <div class="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" aria-hidden="true">
+        <div id="progress" hidden class="progress-run h-full w-1/4 bg-blue-500"></div>
+      </div>
+    </header>
+
+    <main class="p-5 pb-24 space-y-4">
+      <section id="cleanup" aria-live="polite"></section>
+      <div id="list" class="space-y-4 transition-opacity"></div>
+    </main>
+
+    <div id="bar" hidden class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 rounded-xl bg-zinc-900 text-zinc-100 dark:bg-zinc-100 dark:text-zinc-900 shadow-xl px-4 py-2.5">
+      <span id="bar-text" class="text-xs tabular-nums"></span>
+      <button id="clear" class="text-xs opacity-70 hover:opacity-100">Clear</button>
+      <button id="remove" class="rounded-md bg-red-600 hover:bg-red-500 text-white px-3 py-1.5 text-xs font-medium">Remove…</button>
+    </div>
+
+    <dialog id="confirm" class="m-auto w-[min(600px,92vw)] rounded-xl bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 p-0 backdrop:bg-black/40 shadow-2xl">
+      <form method="dialog" class="p-5 space-y-4">
+        <div class="space-y-1">
+          <h2 id="confirm-title" class="text-base font-semibold"></h2>
+          <p id="confirm-sub" class="text-xs text-zinc-500 tabular-nums"></p>
+          <div id="confirm-progress" hidden class="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden mt-2">
+            <div id="confirm-progress-fill" class="h-full bg-red-600 transition-[width] duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <ul id="confirm-list" class="max-h-72 overflow-auto -mx-2 text-xs"></ul>
+        <div id="confirm-options" class="space-y-2">
+          <p id="ignored-checking" class="flex items-center gap-1.5 text-xs text-zinc-500"></p>
+          <div id="ignored-box" hidden class="rounded-md bg-amber-50 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 p-2.5 text-xs space-y-2">
+            <p id="ignored-title" class="font-medium"></p>
+            <ul id="ignored-list" class="space-y-1 max-h-32 overflow-auto"></ul>
+            <label class="flex gap-2 items-start cursor-pointer">
+              <input id="ignored-ok" type="checkbox" class="check danger mt-px" />
+              <span>Delete these files too. Git does not track them, so they cannot be recovered.</span>
+            </label>
+          </div>
+          <label id="force-row" class="flex gap-2 items-start text-xs rounded-md bg-amber-50 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 p-2.5 cursor-pointer">
+            <input id="force" type="checkbox" class="check danger mt-px" />
+            <span id="force-text"></span>
+          </label>
+          <label class="flex gap-2 items-center text-xs cursor-pointer">
+            <input id="del-branch" type="checkbox" class="check" checked />
+            Also delete branches that are merged or squash-merged
+          </label>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button id="confirm-cancel" value="cancel" autofocus class="outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 rounded-md px-3 py-1.5 text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40">Cancel</button>
+          <button id="confirm-go" value="go" class="flex items-center gap-1.5 rounded-md bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white px-3 py-1.5 text-xs font-medium"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <aside id="drawer" hidden class="fixed inset-y-0 right-0 z-30 w-[min(760px,92vw)] flex flex-col bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 shadow-2xl">
+      <header class="flex items-start gap-3 px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="min-w-0 flex-1">
+          <h2 id="drawer-title" class="font-semibold truncate"></h2>
+          <p id="drawer-sub" class="text-xs text-zinc-500"></p>
+        </div>
+        <label class="flex gap-1.5 items-center text-xs text-zinc-500 cursor-pointer">
+          <input id="hide-noise" type="checkbox" class="check" checked /> Hide noise
+        </label>
+        <button id="drawer-close" aria-label="Close" class="text-lg leading-none text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 px-1">×</button>
+      </header>
+      <div id="drawer-body" class="flex-1 overflow-auto"></div>
+    </aside>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
