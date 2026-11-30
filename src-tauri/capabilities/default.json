@@ -2,5 +2,5 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "windows": ["main"],
-  "permissions": ["core:default", "opener:default", "opener:allow-reveal-item-in-dir", "dialog:default"]
+  "permissions": ["core:default", "opener:default", "opener:allow-reveal-item-in-dir", "dialog:default", "updater:default", "process:allow-restart"]
 }

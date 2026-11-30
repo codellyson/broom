@@ -2,7 +2,8 @@
 # Triggered by pushing a version tag:
 #   git tag v0.1.0 && git push origin v0.1.0
 #
-# The app is not code-signed or notarized, so macOS Gatekeeper warns on first open.
+# The app is ad-hoc signed, not notarized, so macOS Gatekeeper warns on first open.
+# Each release also carries latest.json and a signed .app.tar.gz for the in-app updater.
 
 name: release
 
@@ -44,6 +45,9 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the update bundle and latest.json; the app checks them against the pubkey in tauri.conf.json.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Broom ${{ github.ref_name }}"
@@ -64,4 +68,4 @@ jobs:
             ```
           releaseDraft: false
           prerelease: false
-          args: --target universal-apple-darwin --bundles dmg
+          args: --target universal-apple-darwin --bundles app,dmg

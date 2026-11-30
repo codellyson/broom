@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { open } from "@tauri-apps/plugin-dialog";
+import { check, type Update } from "@tauri-apps/plugin-updater";
+import { relaunch } from "@tauri-apps/plugin-process";
 
 type Worktree = {
   path: string;
@@ -795,7 +797,47 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !drawer.hidden && !confirmDlg.open && sortMenu.hidden) drawer.hidden = true;
 });
 
+/* ---------- updates ---------- */
+
+let update: Update | null = null;
+const updateGo = $<HTMLButtonElement>("update-go");
+
+async function checkUpdate() {
+  try {
+    update = await check();
+  } catch {
+    return; // offline, or no release feed reachable: stay quiet
+  }
+  if (!update) return;
+  $("update-text").textContent = `Broom ${update.version} is available. You have ${update.currentVersion}.`;
+  $("update").hidden = false;
+}
+
+$("update-later").addEventListener("click", () => ($("update").hidden = true));
+updateGo.addEventListener("click", async () => {
+  if (!update) return;
+  updateGo.disabled = true;
+  $("update-later").hidden = true;
+  let got = 0;
+  let size = 0;
+  try {
+    await update.downloadAndInstall((e) => {
+      if (e.event === "Started") size = e.data.contentLength ?? 0;
+      else if (e.event === "Progress") {
+        got += e.data.chunkLength;
+        updateGo.innerHTML = `${spin()} Downloading ${size ? `${Math.round((got / size) * 100)}%` : fmt(got)}`;
+      } else updateGo.innerHTML = `${spin()} Restarting`;
+    });
+    await relaunch();
+  } catch (err) {
+    $("update-text").textContent = `Update failed: ${err}`;
+    updateGo.disabled = false;
+    updateGo.textContent = "Try again";
+  }
+});
+
 renderRoots();
 renderDepth();
 renderSort();
 scan();
+checkUpdate();
