@@ -128,31 +128,31 @@
         <h2 id="faq-title" class="text-2xl font-semibold tracking-tight">Questions</h2>
         <div class="mt-6 divide-y divide-zinc-100">
           <div class="py-5">
-            <h3 class="font-semibold">How do I find all the git worktrees on my Mac?</h3>
+            <h3 class="text-lg font-semibold">How do I find all the git worktrees on my Mac?</h3>
             <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Inside one repo, <code class="font-mono text-[13px]">git worktree list</code> shows its worktrees. To see them across every project at once, point Broom at your code folders: it lists each repo that has extra worktrees, with the branch, status and disk size of each one.</p>
           </div>
           <div class="py-5">
-            <h3 class="font-semibold">Is it safe to delete a git worktree?</h3>
+            <h3 class="text-lg font-semibold">Is it safe to delete a git worktree?</h3>
             <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Your commits are safe, because they live in the branch, not the worktree folder. What you can lose is uncommitted changes and files git ignores, such as .env. Broom marks a worktree safe only when it has no uncommitted changes and its branch is merged, and it lists ignored files before anything is deleted.</p>
           </div>
           <div class="py-5">
-            <h3 class="font-semibold">How do I remove a git worktree?</h3>
+            <h3 class="text-lg font-semibold">How do I remove a git worktree?</h3>
             <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Run <code class="font-mono text-[13px]">git worktree remove &lt;path&gt;</code> from the main repo. Git refuses if the worktree has changes; add <code class="font-mono text-[13px]">--force</code> to discard them. If you already deleted the folder by hand, run <code class="font-mono text-[13px]">git worktree prune</code> to clear the leftover record. Broom runs these for you, in bulk.</p>
           </div>
           <div class="py-5">
-            <h3 class="font-semibold">Does deleting a worktree delete its branch?</h3>
+            <h3 class="text-lg font-semibold">Does deleting a worktree delete its branch?</h3>
             <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">No. The branch stays until you delete it with git branch -d. Broom can delete the branches of the worktrees it removes, but only after it confirms they are merged or squash-merged into your main branch.</p>
           </div>
           <div class="py-5">
-            <h3 class="font-semibold">Why do I have so many git worktrees?</h3>
+            <h3 class="text-lg font-semibold">Why do I have so many git worktrees?</h3>
             <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">AI coding agents such as Claude Code, Codex and Cursor often create a worktree per task so they can work in parallel. They are rarely cleaned up, and each one can carry its own <code class="font-mono text-[13px]">node_modules</code> or build output, so dozens of them add up to many gigabytes.</p>
           </div>
           <div class="py-5">
-            <h3 class="font-semibold">How does Broom know a squash-merged branch is merged?</h3>
+            <h3 class="text-lg font-semibold">How does Broom know a squash-merged branch is merged?</h3>
             <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">A squash merge leaves no shared commit, so <code class="font-mono text-[13px]">git branch --merged</code> misses it. Broom builds one commit from the branch's whole change and asks <code class="font-mono text-[13px]">git cherry</code> whether the main branch already contains it. It also flags branches whose remote branch was deleted after a merged pull request.</p>
           </div>
           <div class="py-5">
-            <h3 class="font-semibold">Is Broom free, and does it send my code anywhere?</h3>
+            <h3 class="text-lg font-semibold">Is Broom free, and does it send my code anywhere?</h3>
             <p class="mt-1.5 text-sm leading-relaxed text-zinc-600">Broom is free and runs entirely on your Mac. It reads your repos with git and du locally. The only network request is a check for new Broom versions on GitHub.</p>
           </div>
         </div>
