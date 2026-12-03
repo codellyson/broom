@@ -76,6 +76,8 @@ const tick = (cls = "size-3") =>
   `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg>`;
 const cross = (cls = "size-3") =>
   `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>`;
+const refreshIcon = (cls = "size-3.5") =>
+  `<svg class="${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>`;
 const bone = (w: string) => `<span class="inline-block h-2.5 ${w} rounded bg-zinc-200 dark:bg-zinc-800 animate-pulse"></span>`;
 
 function ago(secs: number | null) {
@@ -468,14 +470,29 @@ async function loadSizes() {
   await Promise.all(Array.from({ length: 4 }, worker));
 }
 
-async function scan(fresh = false) {
+let scanning = false;
+let rescan = false;
+let rescanFresh = false;
+let lastScan = 0;
+
+// quiet: a background refresh (window focus) that shows only the thin progress bar.
+async function scan(fresh = false, quiet = false) {
   if (!roots.length) return;
+  if (scanning) {
+    rescan = true;
+    rescanFresh ||= fresh;
+    return;
+  }
+  scanning = true;
+  lastScan = Date.now();
   if (fresh) sizes.clear();
-  scanBtn.disabled = true;
-  scanBtn.innerHTML = `${spin("size-3.5")} Scanning`;
   progress.hidden = false;
-  if (last) list.classList.add("opacity-50");
-  else renderSkeleton();
+  if (!quiet) {
+    scanBtn.disabled = true;
+    scanBtn.innerHTML = `${spin("size-3.5")} Scanning`;
+    if (last) list.classList.add("opacity-50");
+    else renderSkeleton();
+  }
   try {
     last = await invoke<Scan>("scan", { roots, depth });
     for (const p of [...selected]) if (!findWt(p)) selected.delete(p);
@@ -487,14 +504,36 @@ async function scan(fresh = false) {
     cleanup.innerHTML = "";
     list.innerHTML = `<p class="text-red-600 text-center py-16">${esc(String(e))}</p>`;
   } finally {
-    scanBtn.textContent = "Scan";
+    scanBtn.innerHTML = `${refreshIcon()} Refresh`;
     scanBtn.disabled = !roots.length;
     progress.hidden = true;
     list.classList.remove("opacity-50");
+    scanning = false;
+    // A depth or folder change made during the scan asked for another one.
+    if (rescan) {
+      const again = rescanFresh;
+      rescan = rescanFresh = false;
+      scan(again);
+    }
   }
 }
 
+scanBtn.innerHTML = `${refreshIcon()} Refresh`;
 scanBtn.addEventListener("click", () => scan(true));
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "r") {
+    e.preventDefault(); // the webview would otherwise reload the whole page
+    scan(true);
+  }
+});
+// The webview's own menu (Reload, Inspect Element) is not part of the app; text fields keep theirs for paste.
+document.addEventListener("contextmenu", (e) => {
+  if (!(e.target as HTMLElement).closest("input, textarea")) e.preventDefault();
+});
+// Worktrees removed in a terminal or another app disappear when you come back.
+window.addEventListener("focus", () => {
+  if (!scanning && Date.now() - lastScan > 30_000 && !confirmDlg.open) scan(false, true);
+});
 filterInput.addEventListener("input", render);
 cleanup.addEventListener("click", (e) => {
   if (!(e.target as HTMLElement).closest("[data-select-safe]")) return;

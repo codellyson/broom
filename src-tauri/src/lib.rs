@@ -88,8 +88,15 @@ fn git(dir: &Path, args: &[&str]) -> Option<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// Runs a git command that changes the repo, at macOS background priority: deleting a large worktree
+/// is heavy disk work, and the system throttles it so other apps stay responsive.
 fn git_result(dir: &Path, args: &[&str]) -> Result<(), String> {
-    let out = Command::new("git").arg("-C").arg(dir).args(args).output().map_err(|e| e.to_string())?;
+    let out = Command::new("taskpolicy")
+        .args(["-b", "git", "-C"])
+        .arg(dir)
+        .args(args)
+        .output()
+        .map_err(|e| e.to_string())?;
     if out.status.success() {
         Ok(())
     } else {
@@ -296,7 +303,8 @@ fn changes_blocking(path: String) -> Result<Vec<FileChange>, String> {
 /// Disk usage of a folder in bytes, as `du` counts it.
 fn dir_size(path: &str) -> Option<u64> {
     // du still prints a total when some files are unreadable, so its exit status is ignored.
-    let out = Command::new("du").args(["-sk", path]).output().ok()?;
+    // Background priority: measuring many worktrees reads a lot of disk.
+    let out = Command::new("taskpolicy").args(["-b", "du", "-sk", path]).output().ok()?;
     let kb: u64 = String::from_utf8_lossy(&out.stdout).split_whitespace().next()?.parse().ok()?;
     Some(kb * 1024)
 }
@@ -342,10 +350,17 @@ async fn changes(path: String) -> Result<Vec<FileChange>, String> {
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn remove(repo: String, path: String, missing: bool, force: bool, delete_branch: Option<String>) -> Result<(), String> {
+    // Off the main thread, so the window keeps responding while a big folder is deleted.
+    tauri::async_runtime::spawn_blocking(move || remove_blocking(repo, path, missing, force, delete_branch))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Removes one linked worktree. Missing folders are cleaned with prune instead.
 /// `delete_branch` is only honoured when the branch is merged or squash-merged; otherwise it is kept.
-#[tauri::command]
-fn remove(repo: String, path: String, missing: bool, force: bool, delete_branch: Option<String>) -> Result<(), String> {
+fn remove_blocking(repo: String, path: String, missing: bool, force: bool, delete_branch: Option<String>) -> Result<(), String> {
     let repo = Path::new(&repo);
     if Path::new(&path) == repo {
         return Err("The main worktree cannot be removed".into());
@@ -484,11 +499,11 @@ mod tests {
         // Dirty worktree is refused without force, clean one goes with its merged branch.
         let done = tmp.join("proj-done").display().to_string();
         let root = repo.display().to_string();
-        assert!(remove(root.clone(), side.display().to_string(), false, false, None).is_err());
-        remove(root.clone(), done.clone(), false, false, Some("done".into())).unwrap();
+        assert!(remove_blocking(root.clone(), side.display().to_string(), false, false, None).is_err());
+        remove_blocking(root.clone(), done.clone(), false, false, Some("done".into())).unwrap();
         assert!(!Path::new(&done).exists());
         assert!(git(&repo, &["branch", "--list", "done"]).unwrap().is_empty());
-        assert!(remove(root.clone(), root.clone(), false, true, None).is_err());
+        assert!(remove_blocking(root.clone(), root.clone(), false, true, None).is_err());
 
         std::fs::remove_dir_all(&tmp).ok();
     }
@@ -543,9 +558,9 @@ mod tests {
         assert_eq!(state("wip"), None);
 
         let root = repo.display().to_string();
-        remove(root.clone(), tmp.join("feat").display().to_string(), false, false, Some("feat".into())).unwrap();
+        remove_blocking(root.clone(), tmp.join("feat").display().to_string(), false, false, Some("feat".into())).unwrap();
         assert!(git(&repo, &["branch", "--list", "feat"]).unwrap().is_empty());
-        let kept = remove(root.clone(), tmp.join("wip").display().to_string(), false, false, Some("wip".into()));
+        let kept = remove_blocking(root.clone(), tmp.join("wip").display().to_string(), false, false, Some("wip".into()));
         assert!(kept.unwrap_err().contains("kept"));
         assert!(!tmp.join("wip").exists(), "worktree still removed");
         assert!(!git(&repo, &["branch", "--list", "wip"]).unwrap().is_empty(), "unmerged branch kept");
