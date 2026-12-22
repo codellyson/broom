@@ -19,7 +19,8 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-latest
+    # Intel: arm64 Mac runners (macos-latest) went unclaimed on v0.4.1 and v0.4.2. Still builds a universal app.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
