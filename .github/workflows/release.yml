@@ -14,6 +14,8 @@ on:
 
 permissions:
   contents: write # tauri-action creates the release and uploads the dmg
+  id-token: write # identifies this run when signing the build attestation
+  attestations: write # stores the attestation on the repo
 
 jobs:
   macos:
@@ -66,6 +68,20 @@ jobs:
             ```bash
             xattr -dr com.apple.quarantine /Applications/Broom.app
             ```
+
+            ## Verify the build
+
+            GitHub Actions built these files from the public source. To check your download:
+
+            ```bash
+            gh attestation verify Broom_*_universal.dmg --repo codellyson/broom
+            ```
           releaseDraft: false
           prerelease: false
           args: --target universal-apple-darwin --bundles app,dmg
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
