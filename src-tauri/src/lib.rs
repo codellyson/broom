@@ -1,3 +1,5 @@
+mod claude;
+
 use serde::Serialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -393,7 +395,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![scan, changes, remove, size, ignored])
+        .invoke_handler(tauri::generate_handler![
+            scan, changes, remove, size, ignored, claude::sessions, claude::claude_open, claude::remove_session
+        ])
         .run(tauri::generate_context!())
         .expect("error while running broom");
 }

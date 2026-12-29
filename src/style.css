@@ -3,6 +3,8 @@
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   color-scheme: light dark;
+  /* The macOS webview lets a trackpad drag the page sideways even when it fits, which looks like a broken window. */
+  overscroll-behavior-x: none;
 }
 
 /* Checkbox: keeps the real input for keyboard and screen readers, draws its own box. */
@@ -40,6 +42,16 @@
   border-color: var(--tick);
 }
 .check:checked::after {
+  transform: scale(1);
+}
+/* Some of a group is selected. */
+.check:indeterminate {
+  background: var(--tick);
+  border-color: var(--tick);
+}
+.check:indeterminate::after {
+  height: 0.15rem;
+  clip-path: none;
   transform: scale(1);
 }
 .check:focus-visible {

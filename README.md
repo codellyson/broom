@@ -14,6 +14,7 @@ Get the `.dmg` from [Releases](https://github.com/codellyson/broom/releases/late
 - Marks each worktree with one status: folder deleted, safe (clean and merged, squash-merged, or its remote branch is gone), unmerged commits, locked, or main checkout.
 - Shows how much disk space each worktree, repo and selection takes.
 - Opens uncommitted changes as per-file diffs, with lockfiles, build output and whitespace-only edits marked as noise.
+- Lists the Claude Code sessions you archived in the Claude desktop app, in their own tab: grouped by project, with sizes and a filter for how long ago they were archived. Worktrees whose session is archived are marked.
 - Removes worktrees in bulk with `git worktree remove`, one at a time, with progress and a stop button.
 
 ## Safety
@@ -22,6 +23,7 @@ Get the `.dmg` from [Releases](https://github.com/codellyson/broom/releases/late
 - Worktrees with uncommitted changes need an explicit "discard" tick before removal.
 - Branches are deleted only when the backend confirms they are merged or squash-merged. Others are kept.
 - Ignored files that nothing can recreate, such as `.env` or local database state, are listed before removal and must be confirmed.
+- Archived sessions are removed only after you confirm that the conversation is gone for good, and only while the Claude app is closed, because the app would write them back. Active sessions, running sessions, project memory and settings are never touched.
 - Files are deleted, not moved to the Trash.
 
 ## Develop

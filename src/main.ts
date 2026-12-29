@@ -18,6 +18,8 @@ type Worktree = {
 };
 type Repo = { root: string; worktrees: Worktree[] };
 type Scan = { repos_scanned: number; repos: Repo[] };
+type Session = { id: string; title: string; dir: string; project: string; archived_at: number | null; bytes: number; running: boolean };
+type Sessions = { app_open: boolean; archived: Session[]; active_dirs: string[] };
 type FileChange = {
   path: string;
   status: string;
@@ -49,20 +51,48 @@ const cancelBtn = $<HTMLButtonElement>("confirm-cancel");
 const drawer = $("drawer");
 const hideNoise = $<HTMLInputElement>("hide-noise");
 const ignoredOk = $<HTMLInputElement>("ignored-ok");
+const viewsEl = $("views");
+const ageEl = $("age");
+const sessionsOk = $<HTMLInputElement>("sessions-ok");
 
-const SORTS = [
-  ["safe", "Safe to delete first"],
-  ["largest", "Largest first"],
-  ["newest", "Newest commit first"],
-  ["oldest", "Oldest commit first"],
+type View = "worktrees" | "sessions";
+type SortKey = "safe" | "largest" | "newest" | "oldest";
+const SORTS: Record<View, [SortKey, string][]> = {
+  worktrees: [
+    ["safe", "Safe to delete first"],
+    ["largest", "Largest first"],
+    ["newest", "Newest commit first"],
+    ["oldest", "Oldest commit first"],
+  ],
+  sessions: [
+    ["largest", "Largest first"],
+    ["newest", "Recently archived first"],
+    ["oldest", "Archived longest ago first"],
+  ],
+};
+const AGES = [
+  [0, "Any time"],
+  [7, "Over 7 days ago"],
+  [30, "Over 30 days ago"],
+  [90, "Over 90 days ago"],
 ] as const;
-type SortKey = (typeof SORTS)[number][0];
+
+let view: View = localStorage.view === "sessions" ? "sessions" : "worktrees";
+const savedSort = (v: View) => SORTS[v].find(([k]) => k === localStorage[v === "sessions" ? "sessionSort" : "sort"])?.[0] ?? SORTS[v][0][0];
+const sortKeys: Record<View, SortKey> = { worktrees: savedSort("worktrees"), sessions: savedSort("sessions") };
+let minAge = 0;
 
 let roots: string[] = JSON.parse(localStorage.roots ?? "null") ?? ["~/Desktop/workfolder"];
 let depth = Number(localStorage.depth ?? 3);
-let sortKey: SortKey = SORTS.some(([k]) => k === localStorage.sort) ? localStorage.sort : "safe";
 let last: Scan | null = null;
+let scanError = "";
+const NO_SESSIONS: Sessions = { app_open: false, archived: [], active_dirs: [] };
+let claude: Sessions | null = null;
+let claudeError = "";
+/** Worktree paths and archived session ids; a path starts with "/", so the two never clash. */
 const selected = new Set<string>();
+/** Groups the person opened or closed by hand; the rest follow the default for their view. */
+const toggled = new Map<string, boolean>();
 const sizes = new Map<string, number>();
 let drawerFiles: FileChange[] = [];
 
@@ -137,16 +167,16 @@ const safeCount = (r: Repo) => r.worktrees.filter((w) => isSafe(r, w)).length;
 // The main worktree always stays on top of its repo.
 function byWt(r: Repo, a: Worktree, b: Worktree) {
   if (isMain(r, a) || isMain(r, b)) return isMain(r, a) ? -1 : 1;
-  if (sortKey === "largest") return (sizeOf(b) ?? -1) - (sizeOf(a) ?? -1);
-  if (sortKey === "newest") return when(b) - when(a);
-  if (sortKey === "oldest") return when(a) - when(b);
+  if (sortKeys.worktrees === "largest") return (sizeOf(b) ?? -1) - (sizeOf(a) ?? -1);
+  if (sortKeys.worktrees === "newest") return when(b) - when(a);
+  if (sortKeys.worktrees === "oldest") return when(a) - when(b);
   return rank(r, a) - rank(r, b);
 }
 
 function byRepo(a: Repo, b: Repo) {
-  if (sortKey === "largest") return total(linked(b)).bytes - total(linked(a)).bytes;
-  if (sortKey === "newest") return Math.max(...linkedTimes(b)) - Math.max(...linkedTimes(a));
-  if (sortKey === "oldest") return Math.min(...linkedTimes(a)) - Math.min(...linkedTimes(b));
+  if (sortKeys.worktrees === "largest") return total(linked(b)).bytes - total(linked(a)).bytes;
+  if (sortKeys.worktrees === "newest") return Math.max(...linkedTimes(b)) - Math.max(...linkedTimes(a));
+  if (sortKeys.worktrees === "oldest") return Math.min(...linkedTimes(a)) - Math.min(...linkedTimes(b));
   return safeCount(b) - safeCount(a);
 }
 
@@ -155,7 +185,98 @@ function findWt(path: string) {
   return null;
 }
 
+const findSession = (id: string) => claude?.archived.find((s) => s.id === id);
+
+const inside = (dir: string, folder: string) => dir === folder || dir.startsWith(`${folder}/`);
+/** Only archived Claude Code sessions worked in this worktree, so nobody is coming back to it. */
+const sessionArchived = (w: Worktree) =>
+  !!claude?.archived.some((s) => inside(s.dir, w.path)) && !claude.active_dirs.some((d) => inside(d, w.path));
+
 const safeList = () => (last?.repos ?? []).flatMap((r) => r.worktrees.filter((w) => isSafe(r, w)));
+
+/* ---------- views ---------- */
+
+const segment = (on: boolean, wide = false) =>
+  `h-6 ${wide ? "px-2.5" : "w-7"} rounded-md text-xs tabular-nums whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+    on ? "bg-white dark:bg-zinc-600 shadow-sm font-medium" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+  }`;
+
+function renderViews() {
+  const tabs: [View, string, number | undefined][] = [
+    ["worktrees", "Worktrees", last?.repos.flatMap(linked).length],
+    ["sessions", "Claude sessions", claude?.archived.length],
+  ];
+  const focused = viewsEl.contains(document.activeElement);
+  viewsEl.innerHTML = tabs
+    .map(
+      ([v, label, n]) => `<button role="tab" aria-selected="${v === view}" tabindex="${v === view ? 0 : -1}" data-view="${v}"
+        class="${segment(v === view, true)}">${label}${n == null ? "" : ` <span class="opacity-60">${n}</span>`}</button>`,
+    )
+    .join("");
+  if (focused) viewsEl.querySelector<HTMLElement>('[aria-selected="true"]')!.focus();
+}
+
+function setView(v: View) {
+  if (v === view) return;
+  view = localStorage.view = v;
+  filterInput.value = "";
+  syncView();
+  render();
+}
+
+function syncView() {
+  $("worktree-tools").hidden = view !== "worktrees";
+  $("session-tools").hidden = view !== "sessions";
+  filterInput.placeholder = view === "worktrees" ? "Filter by repo, branch or path" : "Filter by session title or project";
+  renderViews();
+  renderSort();
+  syncScanBtn();
+}
+
+function syncScanBtn() {
+  scanBtn.disabled = scanning || (view === "worktrees" && !roots.length);
+}
+
+viewsEl.addEventListener("click", (e) => {
+  const v = (e.target as HTMLElement).closest<HTMLElement>("[data-view]")?.dataset.view;
+  if (v) setView(v as View);
+});
+viewsEl.addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  e.preventDefault();
+  setView(view === "worktrees" ? "sessions" : "worktrees");
+});
+
+/* ---------- archived age ---------- */
+
+function renderAge() {
+  ageEl.innerHTML = AGES.map(
+    ([days, label]) => `<button role="radio" aria-checked="${days === minAge}" tabindex="${days === minAge ? 0 : -1}" data-age="${days}"
+      class="${segment(days === minAge, true)}">${label}</button>`,
+  ).join("");
+}
+
+function setAge(days: number) {
+  minAge = days;
+  // What the age rules out is no longer meant to go.
+  const kept = new Set(shownSessions().map((s) => s.id));
+  for (const s of claude?.archived ?? []) if (!kept.has(s.id)) selected.delete(s.id);
+  renderAge();
+  ageEl.querySelector<HTMLElement>('[aria-checked="true"]')!.focus();
+  render();
+}
+
+ageEl.addEventListener("click", (e) => {
+  const days = (e.target as HTMLElement).closest<HTMLElement>("[data-age]")?.dataset.age;
+  if (days) setAge(Number(days));
+});
+ageEl.addEventListener("keydown", (e) => {
+  const step = e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 0;
+  if (!step) return;
+  e.preventDefault();
+  const next = AGES[AGES.findIndex(([d]) => d === minAge) + step];
+  if (next) setAge(next[0]);
+});
 
 /* ---------- roots ---------- */
 
@@ -169,7 +290,7 @@ function renderRoots() {
       </li>`,
     )
     .join("");
-  scanBtn.disabled = !roots.length;
+  syncScanBtn();
 }
 
 function saveRoots() {
@@ -190,7 +311,7 @@ rootsList.addEventListener("click", (e) => {
   if (i == null) return;
   roots.splice(Number(i), 1);
   saveRoots();
-  if (roots.length) scan();
+  scan();
 });
 
 /* ---------- depth: segmented control ---------- */
@@ -199,11 +320,7 @@ function renderDepth() {
   depthEl.innerHTML = [1, 2, 3, 4, 5]
     .map(
       (n) => `<button role="radio" aria-checked="${n === depth}" tabindex="${n === depth ? 0 : -1}" data-depth="${n}"
-        class="h-6 w-7 rounded-md text-xs tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
-          n === depth
-            ? "bg-white dark:bg-zinc-600 shadow-sm font-medium"
-            : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-        }">${n}</button>`,
+        class="${segment(n === depth)}">${n}</button>`,
     )
     .join("");
 }
@@ -233,17 +350,18 @@ depthEl.addEventListener("keydown", (e) => {
 let activeSort = 0;
 
 function renderSort() {
-  $("sort-label").textContent = SORTS.find(([k]) => k === sortKey)![1];
-  sortMenu.innerHTML = SORTS.map(
-    ([k, label], i) => `<li role="option" id="sort-${k}" data-sort="${k}" aria-selected="${k === sortKey}"
+  activeSort = Math.min(activeSort, SORTS[view].length - 1);
+  $("sort-label").textContent = SORTS[view].find(([k]) => k === sortKeys[view])![1];
+  sortMenu.innerHTML = SORTS[view].map(
+    ([k, label], i) => `<li role="option" id="sort-${k}" data-sort="${k}" aria-selected="${k === sortKeys[view]}"
       class="flex items-center gap-2 rounded-md px-2 py-1.5 cursor-pointer ${i === activeSort ? "bg-zinc-100 dark:bg-zinc-800" : ""}">
-      <span class="w-3 text-blue-600 dark:text-blue-400">${k === sortKey ? tick() : ""}</span>${label}</li>`,
+      <span class="w-3 text-blue-600 dark:text-blue-400">${k === sortKeys[view] ? tick() : ""}</span>${label}</li>`,
   ).join("");
-  sortMenu.setAttribute("aria-activedescendant", `sort-${SORTS[activeSort][0]}`);
+  sortMenu.setAttribute("aria-activedescendant", `sort-${SORTS[view][activeSort][0]}`);
 }
 
 function openSort() {
-  activeSort = SORTS.findIndex(([k]) => k === sortKey);
+  activeSort = SORTS[view].findIndex(([k]) => k === sortKeys[view]);
   renderSort();
   sortMenu.hidden = false;
   sortBtn.setAttribute("aria-expanded", "true");
@@ -258,8 +376,8 @@ function closeSort(refocus = true) {
 }
 
 function chooseSort(k: SortKey, refocus: boolean) {
-  sortKey = k;
-  localStorage.sort = k;
+  sortKeys[view] = k;
+  localStorage[view === "sessions" ? "sessionSort" : "sort"] = k;
   renderSort();
   closeSort(refocus);
   render();
@@ -278,18 +396,18 @@ sortMenu.addEventListener("click", (e) => {
 });
 sortMenu.addEventListener("mousemove", (e) => {
   const k = (e.target as HTMLElement).closest<HTMLElement>("[data-sort]")?.dataset.sort;
-  const i = SORTS.findIndex(([s]) => s === k);
+  const i = SORTS[view].findIndex(([s]) => s === k);
   if (i >= 0 && i !== activeSort) {
     activeSort = i;
     renderSort();
   }
 });
 sortMenu.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowDown") activeSort = (activeSort + 1) % SORTS.length;
-  else if (e.key === "ArrowUp") activeSort = (activeSort - 1 + SORTS.length) % SORTS.length;
+  if (e.key === "ArrowDown") activeSort = (activeSort + 1) % SORTS[view].length;
+  else if (e.key === "ArrowUp") activeSort = (activeSort - 1 + SORTS[view].length) % SORTS[view].length;
   else if (e.key === "Home") activeSort = 0;
-  else if (e.key === "End") activeSort = SORTS.length - 1;
-  else if (e.key === "Enter" || e.key === " ") return void (e.preventDefault(), chooseSort(SORTS[activeSort][0], true));
+  else if (e.key === "End") activeSort = SORTS[view].length - 1;
+  else if (e.key === "Enter" || e.key === " ") return void (e.preventDefault(), chooseSort(SORTS[view][activeSort][0], true));
   else if (e.key === "Escape" || e.key === "Tab") return closeSort(e.key === "Escape");
   else return;
   e.preventDefault();
@@ -346,7 +464,7 @@ function row(r: Repo, w: Worktree) {
         aria-label="Select ${esc(name)}" class="check danger ${canPick ? "" : "invisible"}" />
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="font-medium truncate ${w.branch ? "" : "italic text-zinc-500"}">${esc(name)}</span>${stateChip(r, w)}${changes}
+          <span class="font-medium truncate ${w.branch ? "" : "italic text-zinc-500"}">${esc(name)}</span>${stateChip(r, w)}${!isMain(r, w) && sessionArchived(w) ? badge("Claude session archived", tone.quiet) : ""}${changes}
         </div>
         <div class="font-mono text-[11px] text-zinc-500 truncate" title="${esc(w.path)}">${esc(short)}</div>
       </div>
@@ -357,6 +475,108 @@ function row(r: Repo, w: Worktree) {
         <button data-copy="${esc(w.path)}" class="text-xs text-blue-600 dark:text-blue-400 hover:underline">Copy path</button>
       </span>
     </li>`;
+}
+
+const chevron = (open: boolean) =>
+  `<svg class="size-3 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-90" : ""}" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4.5 3 7.5 6l-3 3"/></svg>`;
+
+/** A titled block whose rows can be folded away. `lead` sits before the title, `side` at the far end. */
+function group(key: string, open: boolean, path: string, side: string, rows: () => string, lead = "") {
+  return `
+    <section class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+      <header class="flex items-center gap-3 px-4 bg-zinc-100/60 dark:bg-zinc-800/40 ${open ? "border-b border-zinc-200 dark:border-zinc-800" : ""}">
+        ${lead}
+        <button data-toggle="${esc(key)}" aria-expanded="${open}" class="flex min-w-0 flex-1 items-center gap-2 py-2 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500">
+          ${chevron(open)}
+          <span class="font-semibold whitespace-nowrap">${esc(path.split("/").pop() || path)}</span>
+          <span class="font-mono text-[11px] text-zinc-500 truncate flex-1" title="${esc(path)}">${esc(home(path))}</span>
+          <span class="text-xs text-zinc-500 tabular-nums whitespace-nowrap">${side}</span>
+        </button>
+      </header>
+      ${open ? `<ul class="divide-y divide-zinc-100 dark:divide-zinc-800">${rows()}</ul>` : ""}
+    </section>`;
+}
+
+function sessionRow(s: Session) {
+  const on = selected.has(s.id);
+  const where = s.dir === s.project ? "" : s.dir.startsWith(`${s.project}/`) ? s.dir.slice(s.project.length + 1) : home(s.dir);
+  return `
+    <li class="flex items-center gap-3 px-4 py-2 ${on ? "bg-red-50 dark:bg-red-950/30" : ""}">
+      <input type="checkbox" data-pick="${esc(s.id)}" ${on ? "checked" : ""} ${s.running ? "disabled" : ""}
+        aria-label="Select ${esc(s.title)}" class="check danger ${s.running ? "invisible" : ""}" />
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2">
+          <span class="truncate" title="${esc(s.title)}">${esc(s.title)}</span>${s.running ? badge("Still running", tone.locked) : ""}
+        </div>
+        ${where ? `<div class="font-mono text-[11px] text-zinc-500 truncate" title="${esc(s.dir)}">${esc(where)}</div>` : ""}
+      </div>
+      <span class="w-16 text-right text-xs tabular-nums text-zinc-500">${fmt(s.bytes)}</span>
+      <span class="w-14 text-right text-xs text-zinc-500 tabular-nums">${ago(s.archived_at)}</span>
+    </li>`;
+}
+
+const sessionBytes = (ss: Session[]) => ss.reduce((n, s) => n + s.bytes, 0);
+const idle = (ss: Session[]) => ss.filter((s) => !s.running);
+
+function shownSessions() {
+  const q = filterInput.value.trim().toLowerCase();
+  const before = Date.now() / 1000 - minAge * 86400;
+  return (claude?.archived ?? []).filter(
+    (s) => (!minAge || (s.archived_at != null && s.archived_at <= before)) && `${s.title} ${s.dir} ${s.project}`.toLowerCase().includes(q),
+  );
+}
+
+function bySession(a: Session, b: Session) {
+  if (sortKeys.sessions === "largest") return b.bytes - a.bytes;
+  const age = (a.archived_at ?? 0) - (b.archived_at ?? 0);
+  return sortKeys.sessions === "oldest" ? age : -age;
+}
+
+/** Sessions by project. Rows are sorted first, so a project's first row also places the project. */
+function sessionGroups() {
+  const byProject = new Map<string, Session[]>();
+  for (const s of shownSessions().toSorted(bySession)) byProject.set(s.project, [...(byProject.get(s.project) ?? []), s]);
+  const groups = [...byProject];
+  return sortKeys.sessions === "largest" ? groups.toSorted((a, b) => sessionBytes(b[1]) - sessionBytes(a[1])) : groups;
+}
+
+function renderSessions() {
+  if (claudeError) {
+    summary.textContent = cleanup.innerHTML = "";
+    list.innerHTML = `<p class="text-red-600 text-center py-16">${esc(claudeError)}</p>`;
+    return;
+  }
+  if (!claude) return renderSkeleton();
+  const shown = shownSessions();
+  const free = idle(shown);
+  const allPicked = free.every((s) => selected.has(s.id));
+  summary.textContent = `${plural(claude.archived.length, "archived session")} · ${fmt(sessionBytes(claude.archived))}`;
+  cleanup.innerHTML = free.length
+    ? `<div class="flex items-center gap-5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3">
+        <div class="flex-1">
+          <p class="font-semibold">${minAge ? `${plural(free.length, "session")} archived over ${minAge} days ago` : plural(free.length, "archived session")}</p>
+          <p class="text-xs text-zinc-500">Removing a session deletes its conversation for good.</p>
+        </div>
+        <p class="text-lg font-semibold tabular-nums">${fmt(sessionBytes(free))}</p>
+        <button data-select-sessions ${allPicked ? "disabled" : ""} class="rounded-md bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300 disabled:opacity-40 px-3 py-1.5 text-xs font-medium">${allPicked ? "All selected" : `Select all ${free.length}`}</button>
+      </div>`
+    : "";
+  const groups = sessionGroups();
+  // One line per project keeps a long list short. A single project, or a search, shows its sessions at once.
+  const openByDefault = groups.length === 1 || !!filterInput.value.trim();
+  list.innerHTML = groups.length
+    ? groups
+        .map(([project, ss]) => {
+          const picked = ss.filter((s) => selected.has(s.id)).length;
+          const canPick = idle(ss).length;
+          const side = `${picked ? `<span class="text-red-600 dark:text-red-400">${picked} selected</span> · ` : ""}${plural(ss.length, "session")} · ${fmt(sessionBytes(ss))}`;
+          const box = `<input type="checkbox" data-pick-project="${esc(project)}" data-part="${picked > 0 && picked < canPick}" ${canPick && picked === canPick ? "checked" : ""} ${canPick ? "" : "disabled"}
+            aria-label="Select all sessions in ${esc(project)}" class="check danger ${canPick ? "" : "invisible"}" />`;
+          return group(project, toggled.get(project) ?? openByDefault, project, side, () => ss.map(sessionRow).join(""), box);
+        })
+        .join("")
+    : `<p class="text-zinc-500 text-center py-16">${claude.archived.length ? "No archived sessions match." : "No archived sessions. Archive one in the Claude app and it shows up here."}</p>`;
+  for (const box of list.querySelectorAll<HTMLInputElement>('[data-part="true"]')) box.indeterminate = true;
 }
 
 function renderCleanup() {
@@ -402,7 +622,26 @@ function renderSkeleton() {
 }
 
 function render() {
-  if (!last) return;
+  // Redrawing replaces the rows; keep the keyboard where it was.
+  const at = document.activeElement as HTMLElement | null;
+  const attr = list.contains(at) ? ["data-toggle", "data-pick", "data-pick-project"].find((a) => at!.hasAttribute(a)) : undefined;
+  const focus = attr && `[${attr}="${CSS.escape(at!.getAttribute(attr)!)}"]`;
+  renderViews();
+  if (view === "sessions") renderSessions();
+  else renderWorktrees();
+  renderBar();
+  if (focus) list.querySelector<HTMLElement>(focus)?.focus();
+}
+
+function renderWorktrees() {
+  if (scanError || !roots.length) {
+    summary.textContent = cleanup.innerHTML = "";
+    list.innerHTML = scanError
+      ? `<p class="text-red-600 text-center py-16">${esc(scanError)}</p>`
+      : `<p class="text-zinc-500 text-center py-16">Add a folder to look for worktrees.</p>`;
+    return;
+  }
+  if (!last) return renderSkeleton();
   const q = filterInput.value.trim().toLowerCase();
   const repos = last.repos
     .map((r) => ({
@@ -421,20 +660,13 @@ function render() {
 
   list.innerHTML = repos.length
     ? repos
-        .map(
-          (r) => `
-      <section class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
-        <header class="flex items-center gap-2 px-4 py-2 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-100/60 dark:bg-zinc-800/40">
-          <h2 class="font-semibold">${esc(r.root.split("/").pop()!)}</h2>
-          <span class="font-mono text-[11px] text-zinc-500 truncate flex-1">${esc(home(r.root))}</span>
-          <span class="text-xs text-zinc-500 tabular-nums">${plural(linked(r).length, "worktree")} · ${totalText(total(linked(r)))}</span>
-        </header>
-        <ul class="divide-y divide-zinc-100 dark:divide-zinc-800">${r.worktrees.map((w) => row(r, w)).join("")}</ul>
-      </section>`,
+        .map((r) =>
+          group(r.root, toggled.get(r.root) ?? true, r.root, `${plural(linked(r).length, "worktree")} · ${totalText(total(linked(r)))}`, () =>
+            r.worktrees.map((w) => row(r, w)).join(""),
+          ),
         )
         .join("")
     : `<p class="text-zinc-500 text-center py-16">${q ? "Nothing matches that filter." : "No repos with extra worktrees in these folders."}</p>`;
-  renderBar();
 }
 
 let renderTimer = 0;
@@ -442,11 +674,17 @@ function renderSoon() {
   if (!renderTimer) renderTimer = window.setTimeout(() => ((renderTimer = 0), render()), 200);
 }
 
+/** Only what the open view lists, so nothing goes that is out of sight in the other one. */
+const picked = () => [...selected].filter((key) => (view === "sessions" ? findSession(key) : findWt(key)));
+
 function renderBar() {
-  bar.hidden = !selected.size;
-  const ws = [...selected].map((p) => findWt(p)?.w).filter((w) => w != null);
+  const keys = picked();
+  bar.hidden = !keys.length;
+  const ws = keys.map((p) => findWt(p)?.w).filter((w) => w != null);
   const dirty = ws.filter((w) => w.dirty).length;
-  $("bar-text").innerHTML = `${selected.size} selected · ${totalText(total(ws))}${dirty ? ` · <span class="text-amber-400 dark:text-amber-700">${dirty} with uncommitted changes</span>` : ""}`;
+  const t = total(ws);
+  t.bytes += sessionBytes(keys.map(findSession).filter((s) => s != null));
+  $("bar-text").innerHTML = `${keys.length} selected · ${totalText(t)}${dirty ? ` · <span class="text-amber-400 dark:text-amber-700">${dirty} with uncommitted changes</span>` : ""}`;
 }
 
 /* ---------- scanning and sizes ---------- */
@@ -475,9 +713,37 @@ let rescan = false;
 let rescanFresh = false;
 let lastScan = 0;
 
+async function loadSessions() {
+  try {
+    claude = await invoke<Sessions>("sessions");
+    claudeError = "";
+  } catch (e) {
+    claude = null;
+    claudeError = String(e);
+  }
+  for (const key of [...selected]) if (!key.startsWith("/") && !findSession(key)) selected.delete(key);
+  render(); // the worktree view marks worktrees whose session is archived
+}
+
+async function loadWorktrees() {
+  if (!roots.length) {
+    last = null;
+    return render();
+  }
+  try {
+    last = await invoke<Scan>("scan", { roots, depth });
+    scanError = "";
+    for (const key of [...selected]) if (key.startsWith("/") && !findWt(key)) selected.delete(key);
+    loadSizes();
+  } catch (e) {
+    last = null;
+    scanError = String(e);
+  }
+  render();
+}
+
 // quiet: a background refresh (window focus) that shows only the thin progress bar.
 async function scan(fresh = false, quiet = false) {
-  if (!roots.length) return;
   if (scanning) {
     rescan = true;
     rescanFresh ||= fresh;
@@ -490,25 +756,17 @@ async function scan(fresh = false, quiet = false) {
   if (!quiet) {
     scanBtn.disabled = true;
     scanBtn.innerHTML = `${spin("size-3.5")} Scanning`;
-    if (last) list.classList.add("opacity-50");
+    if (view === "sessions" ? claude : last) list.classList.add("opacity-50");
     else renderSkeleton();
   }
   try {
-    last = await invoke<Scan>("scan", { roots, depth });
-    for (const p of [...selected]) if (!findWt(p)) selected.delete(p);
-    render();
-    loadSizes();
-  } catch (e) {
-    last = null;
-    summary.textContent = "";
-    cleanup.innerHTML = "";
-    list.innerHTML = `<p class="text-red-600 text-center py-16">${esc(String(e))}</p>`;
+    await Promise.all([loadWorktrees(), loadSessions()]);
   } finally {
     scanBtn.innerHTML = `${refreshIcon()} Refresh`;
-    scanBtn.disabled = !roots.length;
     progress.hidden = true;
     list.classList.remove("opacity-50");
     scanning = false;
+    syncScanBtn();
     // A depth or folder change made during the scan asked for another one.
     if (rescan) {
       const again = rescanFresh;
@@ -536,28 +794,32 @@ window.addEventListener("focus", () => {
 });
 filterInput.addEventListener("input", render);
 cleanup.addEventListener("click", (e) => {
-  if (!(e.target as HTMLElement).closest("[data-select-safe]")) return;
-  for (const w of safeList()) selected.add(w.path);
+  const el = e.target as HTMLElement;
+  if (el.closest("[data-select-safe]")) for (const w of safeList()) selected.add(w.path);
+  else if (el.closest("[data-select-sessions]")) for (const s of idle(shownSessions())) selected.add(s.id);
+  else return;
   render();
 });
 $("clear").addEventListener("click", () => {
-  selected.clear();
+  for (const key of picked()) selected.delete(key);
   render();
 });
 
 list.addEventListener("change", (e) => {
   const box = e.target as HTMLInputElement;
-  if (!box.dataset.pick) return;
-  box.checked ? selected.add(box.dataset.pick) : selected.delete(box.dataset.pick);
-  box.closest("li")!.classList.toggle("bg-red-50", box.checked);
-  box.closest("li")!.classList.toggle("dark:bg-red-950/30", box.checked);
-  renderBar();
-  renderCleanup();
+  const { pick, pickProject } = box.dataset;
+  const keys = pick ? [pick] : pickProject != null ? idle(shownSessions().filter((s) => s.project === pickProject)).map((s) => s.id) : [];
+  for (const key of keys) box.checked ? selected.add(key) : selected.delete(key);
+  render();
 });
 
 list.addEventListener("click", async (e) => {
   const el = (e.target as HTMLElement).closest("button");
   if (!el) return;
+  if (el.dataset.toggle != null) {
+    toggled.set(el.dataset.toggle, el.getAttribute("aria-expanded") !== "true");
+    render();
+  }
   if (el.dataset.reveal) await revealItemInDir(el.dataset.reveal);
   if (el.dataset.changes) openDrawer(el.dataset.changes);
   if (el.dataset.copy) {
@@ -572,7 +834,12 @@ list.addEventListener("click", async (e) => {
 type Phase = "confirm" | "running" | "done";
 let phase: Phase = "confirm";
 let stopAsked = false;
-let items: { r: Repo; w: Worktree }[] = [];
+type Item = { r: Repo; w: Worktree; s?: undefined } | { s: Session; w?: undefined };
+let items: Item[] = [];
+const itemWts = () => items.flatMap((x) => (x.w ? [x.w] : []));
+const itemSessions = () => items.flatMap((x) => (x.s ? [x.s] : []));
+const itemBytes = (x: Item) => (x.w ? sizeOf(x.w) : x.s.bytes);
+const itemsText = () => (itemSessions().length ? plural(items.length, "archived session") : plural(items.length, "worktree"));
 
 const btnTone = {
   danger: "bg-red-600 hover:bg-red-500 text-white",
@@ -584,7 +851,8 @@ function setGo(text: string, t: keyof typeof btnTone, disabled = false) {
   goBtn.disabled = disabled;
 }
 
-function itemNote(w: Worktree) {
+function itemNote({ w }: Item) {
+  if (!w) return `<span class="text-amber-600">conversation</span>`;
   if (w.prunable) return `<span class="text-zinc-500">folder already gone</span>`;
   const kept = ignoredBy.get(w.path)?.length;
   if (kept && !w.dirty) return `<span class="text-amber-600">${plural(kept, "ignored file")}</span>`;
@@ -605,8 +873,15 @@ let checkRun = 0;
 
 function syncGo() {
   if (phase !== "confirm") return;
-  const dirty = items.filter(({ w }) => w.dirty).length;
-  const blocked = checkingIgnored || (dirty > 0 && !forceBox.checked) || (ignoredBy.size > 0 && !ignoredOk.checked);
+  const dirty = itemWts().filter((w) => w.dirty).length;
+  const sessions = itemSessions().length > 0;
+  const open = sessions && claude?.app_open !== false;
+  $("claude-open").hidden = !open;
+  const blocked =
+    checkingIgnored ||
+    (dirty > 0 && !forceBox.checked) ||
+    (ignoredBy.size > 0 && !ignoredOk.checked) ||
+    (sessions && (open || !sessionsOk.checked));
   setGo(checkingIgnored ? `${spin()} Checking` : `Remove ${items.length}`, "danger", blocked);
 }
 
@@ -618,13 +893,13 @@ async function checkIgnored() {
   ignoredOk.checked = false;
   $("ignored-box").hidden = true;
   const status = $("ignored-checking");
-  status.hidden = false;
+  status.hidden = !itemWts().length;
   status.innerHTML = `${spin()} Looking for files git ignores, like .env`;
   syncGo();
   const found = await Promise.all(
-    items
-      .filter(({ w }) => !w.prunable)
-      .map(({ w }) => invoke<string[]>("ignored", { path: w.path }).then((files) => [w.path, files] as const)),
+    itemWts()
+      .filter((w) => !w.prunable)
+      .map((w) => invoke<string[]>("ignored", { path: w.path }).then((files) => [w.path, files] as const)),
   );
   if (run !== checkRun || phase !== "confirm") return;
   for (const [path, files] of found) if (files.length) ignoredBy.set(path, files);
@@ -645,9 +920,9 @@ async function checkIgnored() {
   } else {
     status.innerHTML = `<span class="text-emerald-600">${tick()}</span> No ignored files that need keeping, only build output and dependencies`;
   }
-  items.forEach(({ w }, i) => {
+  items.forEach((item, i) => {
     const note = $("confirm-list").querySelector(`[data-item="${i}"] [data-note]`);
-    if (note) note.innerHTML = itemNote(w);
+    if (note) note.innerHTML = itemNote(item);
   });
   syncGo();
 }
@@ -655,21 +930,30 @@ async function checkIgnored() {
 $("remove").addEventListener("click", () => {
   phase = "confirm";
   stopAsked = false;
-  items = [...selected].map(findWt).filter((x) => x != null);
-  const dirty = items.filter(({ w }) => w.dirty);
-  const t = total(items.map(({ w }) => w));
-  $("confirm-title").textContent = `Remove ${plural(items.length, "worktree")}?`;
+  items = picked().flatMap((key): Item[] => {
+    const s = findSession(key);
+    return s ? [{ s }] : [findWt(key) ?? []].flat();
+  });
+  const dirty = itemWts().filter((w) => w.dirty);
+  const sessions = itemSessions();
+  const t = total(itemWts());
+  t.bytes += sessionBytes(sessions);
+  $("confirm-title").textContent = `Remove ${itemsText()}?`;
   $("confirm-sub").innerHTML = !t.pending
     ? `Frees ${fmt(t.bytes)} on disk`
     : `<span class="inline-flex items-center gap-1.5">${spin()} ${t.bytes ? `Frees at least ${fmt(t.bytes)}, still measuring` : "Measuring disk space"}</span>`;
   $("confirm-list").innerHTML = items
     .map(
-      ({ w }, i) => `<li data-item="${i}" class="px-2 py-1 rounded">
+      (item, i) => `<li data-item="${i}" class="px-2 py-1 rounded">
         <div class="flex items-center gap-2">
           <span data-icon class="w-4 grid place-items-center text-zinc-300 dark:text-zinc-600">•</span>
-          <span class="font-mono truncate flex-1" title="${esc(w.path)}">${esc(home(w.path))}</span>
-          <span class="w-14 text-right text-zinc-500 tabular-nums">${w.prunable ? "—" : sizeOf(w) === undefined ? bone("w-8") : fmt(sizeOf(w)!)}</span>
-          <span data-note class="w-28 text-right whitespace-nowrap">${itemNote(w)}</span>
+          ${
+            item.w
+              ? `<span class="font-mono truncate flex-1" title="${esc(item.w.path)}">${esc(home(item.w.path))}</span>`
+              : `<span class="truncate flex-1" title="${esc(item.s.dir)}">${esc(item.s.title)}</span>`
+          }
+          <span class="w-14 text-right text-zinc-500 tabular-nums">${item.w?.prunable ? "—" : itemBytes(item) === undefined ? bone("w-8") : fmt(itemBytes(item)!)}</span>
+          <span data-note class="w-28 text-right whitespace-nowrap">${itemNote(item)}</span>
         </div>
         <p data-error hidden class="pl-6 text-red-600 whitespace-pre-wrap"></p>
       </li>`,
@@ -680,6 +964,10 @@ $("remove").addEventListener("click", () => {
   $("force-row").hidden = !dirty.length;
   $("force-text").textContent = `Discard uncommitted changes in ${plural(dirty.length, "worktree")}. They cannot be recovered.`;
   forceBox.checked = false;
+  $("del-branch-row").hidden = !itemWts().length;
+  $("sessions-row").hidden = !sessions.length;
+  $("sessions-text").textContent = `Delete ${plural(sessions.length, "conversation")} for good. ${sessions.length === 1 ? "It" : "They"} cannot be reopened in Claude or recovered.`;
+  sessionsOk.checked = false;
   cancelBtn.hidden = false;
   cancelBtn.disabled = false;
   ignoredBy = new Map();
@@ -689,6 +977,14 @@ $("remove").addEventListener("click", () => {
 
 forceBox.addEventListener("change", syncGo);
 ignoredOk.addEventListener("change", syncGo);
+sessionsOk.addEventListener("change", syncGo);
+// Coming back after quitting Claude unblocks the button.
+window.addEventListener("focus", async () => {
+  if (!confirmDlg.open || phase !== "confirm" || !itemSessions().length) return;
+  const open = await invoke<boolean>("claude_open");
+  if (claude) claude.app_open = open;
+  syncGo();
+});
 confirmDlg.addEventListener("cancel", (e) => {
   if (phase === "running") e.preventDefault();
 });
@@ -703,23 +999,26 @@ async function runRemoval() {
   let failed = 0;
   let freed = 0;
   const fill = $("confirm-progress-fill");
-  for (const [i, { r, w }] of items.entries()) {
+  for (const [i, item] of items.entries()) {
     if (stopAsked) break;
     $("confirm-title").textContent = `Removing ${i + 1} of ${items.length}…`;
     $("confirm-sub").textContent = `Freed ${fmt(freed)} so far`;
     setItem(i, `<span class="text-zinc-500">${spin()}</span>`, `<span class="text-zinc-500">removing</span>`);
     try {
-      await invoke("remove", {
-        repo: r.root,
-        path: w.path,
-        missing: w.prunable,
-        force: forceBox.checked,
-        deleteBranch: delBranchBox.checked && branchDeletable(w) ? w.branch : null,
-      });
+      if (item.w) {
+        const { r, w } = item;
+        await invoke("remove", {
+          repo: r.root,
+          path: w.path,
+          missing: w.prunable,
+          force: forceBox.checked,
+          deleteBranch: delBranchBox.checked && branchDeletable(w) ? w.branch : null,
+        });
+      } else await invoke("remove_session", { id: item.s.id });
       setItem(i, `<span class="text-emerald-600">${tick()}</span>`, `<span class="text-emerald-600">removed</span>`);
       done++;
-      freed += sizeOf(w) ?? 0;
-      selected.delete(w.path);
+      freed += itemBytes(item) ?? 0;
+      selected.delete(item.w ? item.w.path : item.s.id);
     } catch (err) {
       const msg = String(err);
       const li = $("confirm-list").querySelector<HTMLElement>(`[data-item="${i}"]`)!;
@@ -731,8 +1030,8 @@ async function runRemoval() {
         errEl.className = "pl-6 text-amber-600 whitespace-pre-wrap";
         setItem(i, `<span class="text-emerald-600">${tick()}</span>`, `<span class="text-amber-600">branch kept</span>`);
         done++;
-        freed += sizeOf(w) ?? 0;
-        selected.delete(w.path);
+        freed += itemBytes(item) ?? 0;
+        selected.delete(item.w ? item.w.path : item.s.id);
       } else {
         setItem(i, `<span class="text-red-600">${cross()}</span>`, `<span class="text-red-600">failed</span>`);
         failed++;
@@ -742,7 +1041,7 @@ async function runRemoval() {
   }
   phase = "done";
   const skipped = items.length - done - failed;
-  $("confirm-title").textContent = `Removed ${done} of ${plural(items.length, "worktree")}`;
+  $("confirm-title").textContent = done === items.length ? `Removed ${itemsText()}` : `Removed ${done} of ${items.length}`;
   $("confirm-sub").textContent = [`Freed ${fmt(freed)}`, failed && `${failed} failed`, skipped && `${skipped} not started`]
     .filter(Boolean)
     .join(" · ");
@@ -877,6 +1176,7 @@ updateGo.addEventListener("click", async () => {
 
 renderRoots();
 renderDepth();
-renderSort();
+renderAge();
+syncView();
 scan();
 checkUpdate();
